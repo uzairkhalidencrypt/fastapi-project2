@@ -26,12 +26,13 @@ app = FastAPI(
 
 # 3. CORS Configuration
 origins = [
-    "http://localhost:3000",
+    "http://localhost:3000",  # For local dev
+    "https://fastapi-project-dcdd1.containers.snapdeploy.app",  # Your live frontend
 ]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
