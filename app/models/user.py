@@ -15,6 +15,7 @@ class User(Base):
     # NEW FIELD (We store the hash, never plain text!)
     hashed_password = Column(String)
     country = Column(String, index=True)  # NEW FIELD
+    is_admin = Column(Integer, default=0, nullable=False)
     orders = relationship("Order", back_populates="user",
                           cascade="all, delete-orphan")
 

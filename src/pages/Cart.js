@@ -16,25 +16,23 @@ function Cart({ cartItems, setCartItems }) {
         const activeSessionToken = localStorage.getItem("user_session_token");
 
         try {
-            const response = await fetch("http://localhost:8000/orders/cart", {
+
+            const response = await fetch("http://localhost:8000/orders/cart", { // 🚨 REMOVED /auth
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${activeSessionToken}`
                 },
-                // Inside src/pages/Cart.js — Update your body data mapping!
-                // Inside src/pages/Cart.js — Update your body packaging key name!
                 body: JSON.stringify({
-                    // 🚨 FIXED: Changed key from 'cart_items' to 'cart_item' to match your schema!
                     cart_item: cartItems.map(item => ({
                         product_id: Number(item.product_id),
                         quantity: Number(item.quantity)
                     })),
                     shipping_address: "Standard Delivery Point"
                 }),
-
-
             });
+
+
 
             if (response.ok) {
                 setCheckoutStatus('Success');

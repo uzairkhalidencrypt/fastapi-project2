@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-
+import React, { useState, useEffect, useCallback } from 'react';
+import { API_BASE_URL, ENDPOINTS, authHeaders } from '../Config/api';
 function ProductCatalog({ cartItems, setCartItems, setStatusMessage }) {
   const [products, setProducts] = useState([]);
 
@@ -9,6 +9,7 @@ function ProductCatalog({ cartItems, setCartItems, setStatusMessage }) {
   // 1. Fetch live product rows from your FastAPI database on boot
   const fetchProducts = async () => {
     try {
+      // Correctly targets the main Product table route
       const response = await fetch("http://localhost:8000/auth/productview");
       if (response.ok) {
         const data = await response.json();
@@ -27,19 +28,20 @@ function ProductCatalog({ cartItems, setCartItems, setStatusMessage }) {
   const handleCreateProduct = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch("http://localhost:8000/auth/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch(`${API_BASE_URL}${ENDPOINTS.PRODUCTS.BASE}`, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }), // <--- ATTACHES TOKEN
         body: JSON.stringify({
           name: newProduct.name,
           price: parseFloat(newProduct.price),
-          stock: parseInt(newProduct.stock)
-        })
+          stock: parseInt(newProduct.stock),
+        }),
       });
 
-      if (response.ok) {
+
+      if (res.ok) {
         setStatusMessage(`Successfully created product: ${newProduct.name}`);
-        setNewProduct({ name: '', price: '', stock: '' }); // Clear input fields
+        setNewProduct({ name: '', price: '', stock: '' }); // Clear input fields instantly
         fetchProducts(); // Refresh catalog instantly from db!
       } else {
         setStatusMessage("Failed to register new product parameters.");
@@ -53,7 +55,8 @@ function ProductCatalog({ cartItems, setCartItems, setStatusMessage }) {
   const handleDeleteProduct = async (id, name) => {
     if (!window.confirm(`Are you sure you want to delete "${name}"?`)) return;
     try {
-      const response = await fetch(`http://localhost:8000/auth/testproducts/${id}`, {
+      // FIXED: Swapped out /auth/testproducts/ for your authentic /auth/products/ route path!
+      const response = await fetch(`http://localhost:8000/auth/products/${id}`, {
         method: 'DELETE'
       });
 
@@ -68,7 +71,8 @@ function ProductCatalog({ cartItems, setCartItems, setStatusMessage }) {
     }
   };
 
-  const handleAddToCart = (product) => {
+
+  const handleAddToCart = useCallback((product) => {
     setCartItems((prevItems) => {
       const itemExists = prevItems.find((item) => item.product_id === product.id);
       if (itemExists) {
@@ -79,7 +83,7 @@ function ProductCatalog({ cartItems, setCartItems, setStatusMessage }) {
       return [...prevItems, { product_id: product.id, name: product.name, price: product.price, quantity: 1 }];
     });
     setStatusMessage(`Added "${product.name}" to shopping cart.`);
-  };
+  }, []);
 
   return (
     <div style={{ marginTop: '20px' }}>

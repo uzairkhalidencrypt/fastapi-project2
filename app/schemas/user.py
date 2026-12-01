@@ -56,6 +56,7 @@ class ProductResponse(BaseModel):
 # 4. TOKEN RESPONSE GATE: The structure returned upon successful login
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str
     user: UserResponse
 

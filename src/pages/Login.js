@@ -44,7 +44,11 @@ function Login({ setIsAuthenticated, fetchMemos, setMemos, setStatusMessage, sta
             const data = await response.json();
             if (response.ok) {
                 setStatusMessage("Account Login successful! Secure Token generated.");
+
+                //  SAVE BOTH PARAMETERS SECURELY INTO BROWSER MEMORY HERE:
                 localStorage.setItem("user_session_token", data.access_token);
+                localStorage.setItem("user_refresh_token", data.refresh_token); // <-- ADDED THIS LINE!
+
                 setLoginEmail('');
                 setLoginPassword('');
                 setIsAuthenticated(true); // Updates Master Route configuration instantly!
@@ -56,6 +60,7 @@ function Login({ setIsAuthenticated, fetchMemos, setMemos, setStatusMessage, sta
             setStatusMessage("Network Connection failed.");
         }
     };
+
 
     return (
         <div style={{ marginTop: '20px' }}>

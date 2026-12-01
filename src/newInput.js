@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 
 function NewInput() {
     // Read from sessionStorage on initial load
@@ -6,7 +6,7 @@ function NewInput() {
         return sessionStorage.getItem("input1Value") || "";
     });
     const [number2, setNumber2] = useState(() => {
-        return sessionStorage.getItem("input2Value") || "";
+        // return sessionStorage.getItem("input2Value") || "";
     });
 
     const handleChange = (event) => {
@@ -14,10 +14,10 @@ function NewInput() {
         sessionStorage.setItem("input1Value", event.target.value);
     };
 
-    const handleChange2 = (event) => {
+    const handleChange2 = useCallback((event) => {
         setNumber2(event.target.value);
-        sessionStorage.setItem("input2Value", event.target.value);
-    };
+        // sessionStorage.setItem("input2Value", event.target.value);
+    }, []);
 
     return (
         <div>

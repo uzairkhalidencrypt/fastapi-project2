@@ -106,10 +106,13 @@ def checkout_cart(
 @router.get("/", response_model=List[OrderOut])
 def get_order_history(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)  # Changed type hint to dict
 ):
     """
     Returns only the past historical orders belonging specifically to the logged in customer
     """
-    orders = db.query(Order).filter(Order.user_id == current_user.id).all()
+    #  FIXED: Changed current_user.id to current_user.get("user_id")
+    logged_in_id = current_user.get("user_id")
+
+    orders = db.query(Order).filter(Order.user_id == logged_in_id).all()
     return orders

@@ -1,66 +1,104 @@
+import os
 import jwt
 from datetime import datetime, timedelta, timezone
-from fastapi import HTTPException, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from fastapi import Depends
+from passlib.context import CryptContext
+from sqlalchemy.orm import Session
+
 from app.models.user import User
+from app.config.database import get_db
 
-# 1. THE ARCHITECTURE CONFIGURATION KEYS
-# In production, keep this string completely random and hidden in a .env file!
-SECRET_KEY = "SUPER_SECRET_COMPLEX_PASSPHRASE_KEY_DONT_SHARE_THIS"
+SECRET_KEY = os.environ.get(
+    "SECRET_KEY", "SUPER_SECRET_COMPLEX_PASSPHRASE_KEY_DONT_SHARE_THIS")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60  # Token will expire automatically after 1 hour
+ACCESS_TOKEN_EXPIRE_MINUTES = 60
+REFRESH_TOKEN_EXPIRE_DAYS = 7
 
-# 2. FUNCTION: Generates the secure JWT Passport string string
+# --- PASSWORD HASHING ---
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+def hash_password(plain: str) -> str:
+    return pwd_context.hash(plain)
+
+
+def verify_password(plain: str, hashed: str) -> bool:
+    try:
+        return pwd_context.verify(plain, hashed)
+    except Exception:
+        return False
+
+# --- TOKENS ---
 
 
 def create_access_token(data: dict):
     to_encode = data.copy()
-
-    # Calculate exact expiration timestamp using modern timezone-aware datetimes
     expire = datetime.now(timezone.utc) + \
         timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode.update({"exp": expire})
-
-    # Encrypt the package into a signed JWT string
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
-
-# 3. FUNCTION: Decodes and verifies an incoming client passport token
+    to_encode.update({"exp": expire, "type": "access"})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def verify_access_token(token: str):
+def create_refresh_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + \
+        timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    to_encode.update({"exp": expire, "type": "refresh"})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def _decode(token: str, expected_type: str) -> dict:
     try:
-        # Decode the token using our unique server secret key
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        # Returns the dictionary containing user metadata (id, email)
-        return payload
     except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token has expired")
     except jwt.PyJWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail="Invalid signature authentication token")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+
+    if payload.get("type") != expected_type:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token type")
+    return payload
 
 
-# 1. Define the gatekeeper. It tells Swagger UI and FastAPI where to look for tokens.
-# It points to our login endpoint so Swagger knows how to authenticate automatically.
+def verify_access_token(token: str) -> dict:
+    return _decode(token, "access")
+
+
+def verify_refresh_token(token: str) -> dict:
+    return _decode(token, "refresh")
+
+
+# --- DEPENDENCIES ---
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-# 2. DEPENDENCY FUNCTION: Checks, decrypts, and yields the logged-in user's data
 
-
-def get_current_user(token: str = Depends(oauth2_scheme)):
-    # Automatically pulls the token string from the request header, then passes it to our verifier
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+):
     payload = verify_access_token(token)
+    user_id = payload.get("user_id")
+    if user_id is None:
+        raise HTTPException(401, "Invalid session payload context")
 
-    # Extract the user identity metadata claims we packed inside during login
-    user_id: int = payload.get("user_id")
-    email: str = payload.get("email")
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(401, "User no longer exists")
 
-    if user_id is None or email is None:
+    return {
+        "user_id": user.id,
+        "email": user.email,
+        "is_admin": bool(user.is_admin),  # Reads the new DB column
+    }
+
+# --- NEW GATEKEEPER ---
+
+
+def require_admin(current_user: dict = Depends(get_current_user)):
+    if not current_user.get("is_admin"):
         raise HTTPException(
-            status_code=401, detail="Invalid session payload context")
-
-    # Return a clean dictionary of the authenticated user's identity
-    return {"user_id": user_id, "email": email}
+            status.HTTP_403_FORBIDDEN,
+            "Operation restricted to administrators.",
+        )
+    return current_user

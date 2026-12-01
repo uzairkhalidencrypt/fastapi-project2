@@ -7,9 +7,6 @@ import Cart from './pages/Cart';
 import ProductCatalog from './pages/ProductCatalog';
 import OrderHistory from './pages/OrderHistory';
 
-// Keep your local layout widgets linked safely if you're still testing them
-import Timer from "./timer";
-
 function App() {
   // --- MASTER STATE HOOKS ---
   const [cartItems, setCartItems] = useState([]);
@@ -33,11 +30,44 @@ function App() {
         console.error("Cart storage tracking error:", e);
       }
     }
+    //Proactive Refresh Controller Hook
+    const executeSilentRefresh = async () => {
+      const storedRefreshKey = localStorage.getItem("user_refresh_token")
+      if (!storedRefreshKey) return;
+      try {
+        const response = await fetch("http://localhost:8000/auth/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: storedRefreshKey })
+        });
+        if (response.ok) {
+          const data = await response.json();
+          //update the session token in persistent memory silently
+          localStorage.setItem("user_session_token", data.access_token);
+          console.log("[Background Timer] Token successfully renewed:", new Date().toLocaleTimeString());
+        } else {
+          console.warn("[Background Timer] Session expired. Clearing logs.");
+          handleLogout();
+        }
+      } catch (err) {
+        console.error('background token cycle network disconnect:', err);
+      }
+    };
+    // Spin up a continuous routine check to trigger every 18 minutes (18 * 60 * 1000 ms)
+    const refreshIntervalLoop = setInterval(() => {
+      if (localStorage.getItem("user_session_token")) {
+        executeSilentRefresh();
+      }
+    }, 18 * 60 * 1000);
+    // CLEANUP STAGE: Kill interval process automatically if user closes window/logs out
+    return () => clearInterval(refreshIntervalLoop);
+
   }, []);
 
   // Sync cart entries down to persistent local storage memory parameters automatically on updates
   useEffect(() => {
     localStorage.setItem('e-commerce_cart', JSON.stringify(cartItems));
+    console.log("Current App.js Cart Items Track State:", cartItems);
   }, [cartItems]);
 
   const fetchMemos = async () => {
@@ -155,10 +185,6 @@ function App() {
 
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
-      </div>
-
-      <div style={{ position: 'fixed', bottom: '20px', right: '20px', opacity: 0.15, background: '#fff', border: '1px solid #ccc', padding: '10px', borderRadius: '6px' }}>
-        <Timer />
       </div>
 
     </div>
