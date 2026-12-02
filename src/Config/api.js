@@ -2,7 +2,7 @@
 // export const API_BASE_URL = "http://127.0.0.1:8000";
 
 // TO THIS (use your actual SnapDeploy backend URL):
-export const API_BASE_URL = "https://fastapi-project-dcdd1.containers.snapdeploy.app/";
+export const API_BASE_URL = "https://e-commerce-backend-dcdd1.containers.snapdeploy.app/";
 export const ENDPOINTS = {
     AUTH: {
         SIGNUP: "/auth/signup",
